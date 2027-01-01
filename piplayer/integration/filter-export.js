@@ -1,0 +1,2 @@
+  function expTypeTok(t,f){var m=(f==="autoeq")?{Peaking:"PK",Lowshelf:"LSC",Highshelf:"HSC"}:{Peaking:"PK",Lowshelf:"LS",Highshelf:"HS"};if(f==="apo")Object.assign(m,{Highpass:"HPQ",Lowpass:"LPQ",Notch:"NO",Bandpass:"BP"});return m[t]||null;}
+  function expJType(t){return {Peaking:"peaking",Lowshelf:"low_shelf",Highshelf:"high_shelf",Highpass:"high_pass",Lowpass:"low_pass",Notch:"notch",Bandpass:"band_pass"}[t];}
