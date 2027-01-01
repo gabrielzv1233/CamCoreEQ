@@ -1,3 +1,73 @@
+# CamCoreEQ PiPlayer Integration (`v0.9.18`)
+
+Production Go backend and deterministic frontend generator for running CamCoreEQ as a dedicated EQ service alongside [PiPlayer](https://github.com/gabrielzv1233/PiPlayer) and CamillaDSP.
+
+## Repository Layout Rationale
+
+The PiPlayer integration stays isolated under `piplayer/` so the dedicated fork preserves:
+- Complete upstream Git history and tags (`v1.0.0-b207` .. `v1.0.7-b219`).
+- Exact unmodified upstream `index.html` (blob `b2ae46931e17afd44c89cfe226fab3f13abc298e`), used as the pinned input to `prepare.py`.
+- Upstream piCorePlayer shell/CGI scripts, `android/` build tree, and `tools/check-repo-modes.sh`.
+
+There is **one** production backend (`piplayer/*.go`) and **one** authoritative frontend generation process (`piplayer/prepare.py`, writing deterministic LF output on Windows and Linux). Generated `web/index.html` is gitignored.
+
+## Toolchain & Standardized Commands
+
+- **Go**: `1.23+` (`go.mod` specifies `go 1.23`; Pi runs `go1.24.4`). No external Go module dependencies.
+- **Python 3**: required for `prepare.py` (optional `python3-yaml` on Linux for semantic dirty-state YAML comparison).
+- **Node.js**: required for JavaScript unit tests and optional syntax checking inside `prepare.py`.
+
+Run from `piplayer/`:
+
+```bash
+# Generate frontend deterministically (LF) from repo-local ../index.html
+python3 prepare.py
+
+# Tests and static checks
+go test -v ./...
+go vet ./...
+node integration/bands.test.js
+node integration/filter-math.test.js
+node integration/live.test.js
+
+# Local isolated preview
+./run-preview.sh          # Linux/macOS (or run-preview.bat on Windows)
+
+# Cross-compile for Raspberry Pi ARM64
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o bin/camcoreeq-linux-arm64 .
+```
+
+## Runtime Flags (Pi-Compatible Defaults)
+
+| Flag | Default | Purpose |
+| --- | --- | --- |
+| `-listen` | `127.0.0.1:8080` | Loopback-only HTTP listen address |
+| `-dsp` | `127.0.0.1:1234` | CamillaDSP WebSocket endpoint |
+| `-control` | `http://127.0.0.1:8081/control/api/levels` | PiPlayer peak-levels telemetry endpoint |
+| `-configs` | `/home/dsp/camilladsp/configs` | Allowed YAML profile directory |
+| `-data` | `./data` (`./preview-data` in preview) | EQ preset & `active-preset.json` state |
+| `-web` | `./web` | Generated frontend directory (`index.html`, `integration.css`) |
+| `-enable-writes` | `false` | Read-only preflight by default; explicit opt-in for live DSP writes |
+| `-preview` | `false` | Isolated in-memory simulated DSP |
+
+## Configuration Ownership Boundaries
+
+| Component | Owns | Must NOT Overwrite / Duplicate |
+| --- | --- | --- |
+| **CamCoreEQ** (`piplayer/`) | Contiguous stereo EQ filters (`Bass`, `Treble`, `EQ_<Hz>Hz`, `camcoreeq_<n>`), dedicated `preamp` stage gain, EQ-only presets JSON, `active-preset.json`, atomic YAML save with timestamped `.bak` | Devices/capture/playback routing, sample rate switching, mixers/processors, unmanaged protection filters (e.g. `Highpass`), AirPlay/Bluetooth/USB source mode, nginx auth files |
+| **PiPlayer** (`panel/`, `integration/`) | Active audio source switching (`sourcectl`), transport controls (`mediactl`), Bluetooth pairing/devices, peak-level proxy endpoint (`/control/api/levels`), main panel UI, nginx/sudoers/systemd wiring, future ESP32/USB arbitration | EQ band editing, EQ preset storage, duplicating CamCoreEQ backend logic |
+| **CamillaDSP / CamillaGUI** | Live DSP engine execution, `statefile.yml`, capture/playback device selection, sample rate, non-EQ stages (mixers, processors, protection HPF), full YAML schema validation | Concurrent uncoordinated writes during an active CamCoreEQ edit |
+
+## Deploy & Rollback Scripts (`deploy/`)
+
+- `deploy/install-readonly.sh` — initial read-only install on an ARM64 Pi (supports `CAMCOREEQ_DEST`, `CAMCOREEQ_SERVICE`, `CAMCOREEQ_USER`, `CAMCOREEQ_CONFIGS`, `CAMCOREEQ_LISTEN`).
+- `deploy/upgrade.sh` — builds from repo-local `../index.html`, runs `go test ./...`, backs up existing binary and `web/`, atomically replaces files, restarts service, and verifies `/api/config`.
+- `deploy/rollback.sh` — restores a timestamped `/opt/camcoreeq/backup-TIMESTAMP` directory and verifies `/api/config`.
+
+---
+
+## Historical Release Notes
+
 # v0.9.18 update
 
 Preamp row uses equal outer grid tracks and a centered Auto group. Numeric fields use the existing `ninp` styling and intrinsic content sizing. No DSP or preset behavior changes.

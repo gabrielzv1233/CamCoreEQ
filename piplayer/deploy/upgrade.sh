@@ -1,21 +1,41 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+DEST="${CAMCOREEQ_DEST:-/opt/camcoreeq}"
+SERVICE_NAME="${CAMCOREEQ_SERVICE:-camcoreeq-integration.service}"
+LISTEN_ADDR="${CAMCOREEQ_LISTEN:-127.0.0.1:8080}"
+SOURCE_HTML="${UPSTREAM_INDEX:-../index.html}"
+
+if [ ! -f "$SOURCE_HTML" ]; then
+    echo "Pinned upstream index.html not found at $SOURCE_HTML" >&2
+    exit 1
+fi
+
 # Build as the normal SSH user before requesting elevation.
 mkdir -p bin
-git -C "$HOME/CamCoreEQ" show 3b0bd39a1806d7db56c3062733734ae02fc609d3:index.html > upstream-index.html
-python3 prepare.py upstream-index.html
+python3 prepare.py "$SOURCE_HTML"
 go test ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o bin/camcoreeq-linux-arm64 .
+
 sudo -v
-sudo test -f /opt/camcoreeq/camcoreeq
-sudo test -d /opt/camcoreeq/web
-backup="/opt/camcoreeq/backup-$(date +%Y%m%d-%H%M%S)"
+sudo test -f "$DEST/camcoreeq"
+sudo test -d "$DEST/web"
+backup="$DEST/backup-$(date +%Y%m%d-%H%M%S)"
 sudo install -d -m 0755 "$backup"
-sudo cp -a /opt/camcoreeq/camcoreeq /opt/camcoreeq/web "$backup/"
-sudo install -m 0755 bin/camcoreeq-linux-arm64 /opt/camcoreeq/camcoreeq.new
-sudo mv /opt/camcoreeq/camcoreeq.new /opt/camcoreeq/camcoreeq
-sudo install -m 0644 web/index.html web/integration.css /opt/camcoreeq/web/
-sudo systemctl restart camcoreeq-integration.service
-sudo systemctl status camcoreeq-integration.service --no-pager
+sudo cp -a "$DEST/camcoreeq" "$DEST/web" "$backup/"
+
+sudo install -m 0755 bin/camcoreeq-linux-arm64 "$DEST/camcoreeq.new"
+sudo mv -f "$DEST/camcoreeq.new" "$DEST/camcoreeq"
+sudo install -m 0644 web/index.html web/integration.css "$DEST/web/"
+sudo systemctl restart "$SERVICE_NAME"
+sleep 1
+if ! sudo systemctl is-active --quiet "$SERVICE_NAME" || ! curl -fsS --max-time 15 "http://$LISTEN_ADDR/api/config" >/dev/null; then
+    echo "Health check failed after restart. Roll back with:" >&2
+    echo "  bash deploy/rollback.sh $backup" >&2
+    sudo systemctl status "$SERVICE_NAME" --no-pager || true
+    exit 1
+fi
+sudo systemctl status "$SERVICE_NAME" --no-pager
 echo "Previous installation backed up to $backup"
+echo "Rollback command: bash deploy/rollback.sh $backup"
