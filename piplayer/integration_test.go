@@ -561,3 +561,39 @@ func TestActivePresetPersistence(t *testing.T) {
 	}
 	if v := getView(t, b); v.ActivePreset != "Default" { t.Fatal(v.ActivePreset) }
 }
+
+func TestLevelsControlURLProxy(t *testing.T) {
+	var gotMethod, gotHeader string
+	var status int = 200
+	var payload string = `{"success":true,"audio":{"left":-12.5,"right":-11.0}}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		gotHeader = r.Header.Get("X-Camilla-Control")
+		w.WriteHeader(status)
+		w.Write([]byte(payload))
+	}))
+	defer srv.Close()
+
+	a := &app{engine: mockEngine(), data: t.TempDir(), controlURL: srv.URL}
+	if w := req(t, a.levels, "POST", "/api/levels", nil, false); w.Code != 405 {
+		t.Fatalf("expected 405 for POST, got %d", w.Code)
+	}
+	w := req(t, a.levels, "GET", "/api/levels", nil, false)
+	if w.Code != 200 {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if gotMethod != "POST" || gotHeader != "1" {
+		t.Fatalf("unexpected upstream request: method=%q X-Camilla-Control=%q", gotMethod, gotHeader)
+	}
+	var out struct {
+		Levels []float64 `json:"levels"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || len(out.Levels) != 2 || out.Levels[0] != -12.5 || out.Levels[1] != -11.0 {
+		t.Fatalf("unexpected levels response: %s", w.Body.String())
+	}
+
+	payload = `{"success":false,"audio":{}}`
+	if w := req(t, a.levels, "GET", "/api/levels", nil, false); w.Code != 503 {
+		t.Fatalf("expected 503 on unsuccessful upstream, got %d", w.Code)
+	}
+}
