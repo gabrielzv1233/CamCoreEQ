@@ -68,7 +68,7 @@ def prepare(source, output):
         icon_button('importBtn','upload','Import EQ preset'),
         icon_button('exportBtn','download','Export EQ preset'),
         '  </div>']))
-    edit(480,480,'id="bld"','<div id="bld" title="Integration build">CamCoreEQ · v0.9.17</div>')
+    edit(480,480,'id="bld"','<div id="bld" title="Integration build">CamCoreEQ · v0.9.18</div>')
     edit(316,316,'id="ghostBtn"',icon_button('ghostBtn','motion_blur','Ghost: show the other A/B curve'))
     edit(320,323,'id="legend"', '<div id="legend" class="legend" hidden></div>\n'+snippet('mobile-meter.html')+'\n<span class="spacer"></span>\n'+icon_button('addBtn','add_circle','Add EQ band')+'\n'+icon_button('clearBtn','mop','Clear all EQ bands'))
     edit(327,327,'id="meterBtn"','')
@@ -174,8 +174,12 @@ def prepare(source, output):
                 js=Path(tmp)/"check.js";js.write_text(script,encoding="utf-8")
                 subprocess.run(["node","--check",str(js)],check=True)
     output.parent.mkdir(parents=True,exist_ok=True)
-    output.write_text(html,encoding='utf-8')
+    output.write_text(html,encoding='utf-8',newline='\n')
     print(f'Prepared {output} from reviewed blob {BLOB}')
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('source',type=Path);p.add_argument('--output',type=Path,default=ROOT/'web'/'index.html');a=p.parse_args();prepare(a.source,a.output)
+    p=argparse.ArgumentParser()
+    p.add_argument('source',nargs='?',type=Path,default=ROOT.parent/'index.html',help='path to pinned upstream index.html (defaults to ../index.html)')
+    p.add_argument('--output',type=Path,default=ROOT/'web'/'index.html')
+    a=p.parse_args()
+    prepare(a.source,a.output)
