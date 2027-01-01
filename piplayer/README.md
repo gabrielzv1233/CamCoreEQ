@@ -243,3 +243,11 @@ References: https://www.camilladsp.com/docs/camilladsp/4.1.x/websocket/ ; https:
 
 ### v0.9.12
 Default is a fixed eight-band flat preset with 0 dB manual preamp. Existing files named Default (case insensitive) are hidden and protected, not deleted. The last successfully applied preset name is recorded server-side per active profile (one last selection), with browser fallback. On load the actual DSP settings remain authoritative: matching presets are selected, otherwise Custom is shown. Save to disk is still required for audio changes to survive DSP reboot.
+
+## Live Raspberry Pi Validation (Batch 6)
+
+Validated on Raspberry Pi 3 Model B Rev 1.2 (Debian 13 trixie, `arm64`, Go `1.24.4 linux/arm64`, CamillaDSP `4.1.3`) from `import/go-integration` (`789ba12`):
+
+- `bash deploy/upgrade.sh` generated `web/index.html` (`197,862` bytes, SHA-256 `9a8d79ebefbd9f60e5e3c3e33b7311ea1af549f0ccf17a3d1124909774f70cfa`, bit-for-bit identical to Linux CI; `CamCoreEQ · v0.9.18`, `0` stray `margin:0 8px`), passed `go vet ./...` and `go test ./...` on ext4 (`ok camcoreeq-local 1.417s`, strict POSIX `0640` active), backed up the prior installation, restarted `camcoreeq-integration.service`, and passed `/api/config`.
+- Automated live checks passed: `/api/levels` proxy to PiPlayer (`200`), `POST /api/levels` (`405`), missing `X-Camilla-EQ` (`403`), out-of-range band gain (`422`), stale revision conflict (`409`), 200 ms edit rate limiter (`429`), live apply (`dirty: true`), atomic save with timestamped `.camcoreeq-<UTC>.bak` preserving `0664` ownership and unmanaged `Highpass` stage, `Default` preset protection (`403`) + temporary preset CRUD, `rollback.sh` path-traversal rejection + full restore/redeploy, and post-reboot recovery (`dirty: false`, `state: Running`).
+- Still manual: real-browser and iPhone Safari (~440 px) visual review of `#preampRow`, authenticated nginx `/control/eq/` pass-through, and audible listening tests. Note: validation ran while the reference Pi reported `throttled=0x50005` under-voltage.
