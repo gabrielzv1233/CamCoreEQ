@@ -5,3 +5,9 @@
 /data/
 /bin/
 __pycache__/
+*.pyc
+*.bak
+*.log
+*.tmp
+*.exe
+coverage.out
