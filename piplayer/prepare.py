@@ -146,6 +146,7 @@ def prepare(source, output):
     edit(1911,2188,'live status panels',snippet('telemetry.js'))
     edit(295,300,'id="preampRow"','''<div class="bar2" id="preampRow"><div class="grp eq-preamp"><label class="eq-pa-option eq-preamp-gain"><span>Preamp</span><input type="number" id="preampInp" class="ninp" step="0.1" min="-40" max="0" value="-6" aria-label="Preamp gain"><span>dB</span></label><div class="eq-pa-option"><span>Auto</span>
     <span id="paSwitch" class="paswitch" role="switch" tabindex="0" aria-label="Automatic preamp" aria-checked="false"><span id="paKnob" class="paknob"></span></span></div><label class="eq-pa-option eq-head"><span>Head</span> <input id="eqHead" class="ninp" type="number" min="-5" max="5" step="0.1" value="0.3" aria-label="Automatic headroom"><span>dB</span></label></div>''')
+    edit(301,301,'<span class="sep" style="margin:0 8px"></span>','')
     edit(750,750,"function srcA",lines[749].replace("preampAuto:preampAuto","headroom:eqHeadroom,preampAuto:preampAuto"))
     edit(757,757,'function preampOf','''  function preampOf(src,eff){if(src.preampAuto){var pk=peakCombined(eff,src.biquadStacks||[])+xfPeakBump();return Math.max(-60,Math.floor(Math.min(0,-(src.headroom==null?0.3:src.headroom)-pk)*1000)/1000);}return src.preampManual;}''')
     edit(849,853,'var inp=','''    var inp=document.getElementById("preampInp"),head=document.getElementById("eqHead");
