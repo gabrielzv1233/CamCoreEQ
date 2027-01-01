@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -342,7 +343,13 @@ func TestLiveProtocolApplyAndSave(t *testing.T) {
 	m := mockEngine()
 	root := t.TempDir()
 	p := filepath.Join(root, "default.yml")
-	os.WriteFile(p, canonical(m.cfg), 0640)
+	if err := os.WriteFile(p, canonical(m.cfg), 0640); err != nil {
+		t.Fatal(err)
+	}
+	origInfo, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
 	f := &fakeDSP{cfg: m.cfg, path: p}
 	l := live{root: root, addr: f.server(t)}
 	old, e := l.snapshot()
@@ -382,9 +389,17 @@ func TestLiveProtocolApplyAndSave(t *testing.T) {
 	if len(backups) != 1 {
 		t.Fatal("backup missing")
 	}
-	info, _ := os.Stat(p)
-	if info.Mode().Perm() != 0640 {
-		t.Fatal("mode changed")
+	info, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != origInfo.Mode().Perm() {
+		t.Fatalf("mode changed across save: before=%04o after=%04o", origInfo.Mode().Perm(), info.Mode().Perm())
+	}
+	if runtime.GOOS == "windows" {
+		t.Logf("skipping strict POSIX 0640 permission assertion on Windows NTFS (got %04o)", info.Mode().Perm())
+	} else if info.Mode().Perm() != 0640 {
+		t.Fatalf("expected POSIX mode 0640, got %04o", info.Mode().Perm())
 	}
 }
 func TestLiveProtocolValidationAndRace(t *testing.T) {

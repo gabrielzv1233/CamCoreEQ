@@ -17,7 +17,11 @@ func (a *app) levels(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, obj{"preview": true, "levels": []any{nil, nil}, "clipped": nil})
 		return
 	}
-	req, e := http.NewRequest("POST", "http://127.0.0.1:8081/control/api/levels", nil)
+	url := a.controlURL
+	if url == "" {
+		url = "http://127.0.0.1:8081/control/api/levels"
+	}
+	req, e := http.NewRequest("POST", url, nil)
 	if e != nil {
 		respond(w, 503, obj{"error": "levels unavailable"})
 		return

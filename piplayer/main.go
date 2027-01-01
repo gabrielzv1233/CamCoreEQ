@@ -452,12 +452,13 @@ func (m *mock) apply(old snapshot, next obj) (snapshot, error) { m.cfg = next; r
 func (m *mock) save(old snapshot) (snapshot, error)            { m.saved = m.cfg; return m.snapshot() }
 
 type app struct {
-	mu        sync.Mutex
-	engine    engine
-	preview   bool
-	readOnly  bool
-	data      string
-	lastWrite time.Time
+	mu         sync.Mutex
+	engine     engine
+	preview    bool
+	readOnly   bool
+	data       string
+	controlURL string
+	lastWrite  time.Time
 }
 
 func (a *app) view(s snapshot) View {
@@ -725,6 +726,8 @@ func main() {
 	preview := flag.Bool("preview", false, "isolated in-memory simulated DSP")
 	enableWrites := flag.Bool("enable-writes", false, "allow live DSP mutations after preflight")
 	addr := flag.String("listen", "127.0.0.1:8080", "loopback HTTP address")
+	dspAddr := flag.String("dsp", "127.0.0.1:1234", "CamillaDSP WebSocket address")
+	controlURL := flag.String("control", "http://127.0.0.1:8081/control/api/levels", "PiPlayer levels endpoint URL")
 	root := flag.String("configs", "/home/dsp/camilladsp/configs", "allowed profile directory")
 	data := flag.String("data", "./data", "editor state storage")
 	web := flag.String("web", "./web", "frontend directory")
@@ -732,14 +735,14 @@ func main() {
 	if !strings.HasPrefix(*addr, "127.0.0.1:") {
 		log.Fatal("only loopback listeners allowed")
 	}
-	var e engine = live{root: *root}
+	var e engine = live{root: *root, addr: *dspAddr}
 	if *preview {
 		e = previewEngine()
 		if *data == "./data" {
 			*data = "./preview-data"
 		}
 	}
-	a := &app{engine: e, preview: *preview, data: *data, readOnly: !*preview && !*enableWrites}
+	a := &app{engine: e, preview: *preview, data: *data, controlURL: *controlURL, readOnly: !*preview && !*enableWrites}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/config", a.config)
 	mux.HandleFunc("/api/levels", a.levels)
