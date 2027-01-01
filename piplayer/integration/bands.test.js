@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const ctx=vm.createContext({bands:[],selected:-1,FMIN:20,FMAX:20000,clamp:(n,a,b)=>Math.min(b,Math.max(a,n)),commit(){},render(){},apply(){},setDirty(){}});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'bands.js'),'utf8'),ctx);
+ctx.addBand(1000,7,'Peaking');assert.equal(ctx.bands[0].gain,0);assert.equal(ctx.selected,0);
+ctx.addBand(2000,-8,'Peaking');ctx.addBand(3000,4,'Peaking');assert.equal(ctx.selected,0);
+ctx.selected=1;ctx.delBand(1);assert.equal(ctx.selected,1);assert.equal(ctx.bands[1].freq,3000);
+ctx.delBand(1);assert.equal(ctx.selected,0);ctx.delBand(0);assert.equal(ctx.selected,-1);
+ctx.addBand(100);ctx.addBand(200);ctx.addBand(400);ctx.selected=2;ctx.delBand(0);assert.equal(ctx.selected,1);assert.equal(ctx.bands[1].freq,400);
+ctx.clearAll();assert.equal(ctx.selected,-1);assert.equal(ctx.bands.length,0);
+console.log('Band creation and selection/deletion checks passed');

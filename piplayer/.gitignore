@@ -1,0 +1,13 @@
+/web/index.html
+/upstream/
+/upstream-index.html
+/preview-data/
+/data/
+/bin/
+__pycache__/
+*.pyc
+*.bak
+*.log
+*.tmp
+*.exe
+coverage.out
